@@ -1,5 +1,4 @@
 
-
 """
 د محکمې د دوسیو مدیریت
 Automated Database Testing
@@ -18,7 +17,7 @@ SCHEMA_FILE = PROJECT_ROOT / "database" / "schema.sql"
 SEED_FILE = PROJECT_ROOT / "database" / "seed.sql"
 
 
-class DatabaseTests(unittest.TestCase):
+class TestDatabase(unittest.TestCase):
 
     def setUp(self):
         self.temp_dir = tempfile.TemporaryDirectory()
@@ -30,11 +29,15 @@ class DatabaseTests(unittest.TestCase):
         self.connection = sqlite3.connect(self.db_path)
         self.connection.execute("PRAGMA foreign_keys = ON")
 
-        self.assertTrue(SCHEMA_FILE.exists(),
-                        "schema.sql فایل پیدا نه شو")
+        self.assertTrue(
+            SCHEMA_FILE.exists(),
+            "schema.sql فایل پیدا نه شو"
+        )
 
-        self.assertTrue(SEED_FILE.exists(),
-                        "seed.sql فایل پیدا نه شو")
+        self.assertTrue(
+            SEED_FILE.exists(),
+            "seed.sql فایل پیدا نه شو"
+        )
 
         with open(SCHEMA_FILE, "r", encoding="utf-8") as file:
             self.connection.executescript(file.read())
