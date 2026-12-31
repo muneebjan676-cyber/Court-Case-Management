@@ -6,18 +6,26 @@ SQLite Database Backup Manager
 Features:
 - Automatic backup directory creation
 - Safe SQLite online backup
+- Atomic backup file creation
 - SHA256 file hash
 - Backup integrity verification
+- Foreign key verification
 - Backup history registration
+- Backup hash verification
+- Safe database restoration
+- Pre-restore safety copy
 - Failed backup cleanup
 """
 
 import hashlib
+import os
 import sqlite3
+import tempfile
 
 from pathlib import Path
 from datetime import datetime
 from typing import Optional
+
 
 try:
     from .connection import (
@@ -42,6 +50,8 @@ APP_BACKUP_FOLDER = (
     / "Backups"
 )
 
+BACKUP_TIMEOUT = 30
+
 
 def get_backup_directory() -> Path:
     """
@@ -64,12 +74,19 @@ def calculate_file_hash(
     file_path: Path
 ) -> str:
     """
-    Calculate SHA256 hash of a backup file.
+    Calculate SHA256 hash of a file.
     """
+
+    file_path = Path(file_path)
+
+    if not file_path.is_file():
+        raise FileNotFoundError(
+            f"File not found: {file_path}"
+        )
 
     sha256 = hashlib.sha256()
 
-    with open(file_path, "rb") as file:
+    with file_path.open("rb") as file:
 
         for chunk in iter(
             lambda: file.read(1024 * 1024),
@@ -88,37 +105,83 @@ def verify_backup(
     backup_path: Path
 ) -> bool:
     """
-    Verify backup integrity and foreign key relationships.
+    Verify SQLite database integrity
+    and foreign key relationships.
     """
 
-    connection = sqlite3.connect(
-        str(backup_path)
-    )
+    backup_path = Path(backup_path)
+
+    if not backup_path.is_file():
+        return False
+
+    connection = None
 
     try:
 
-        integrity = connection.execute(
-            "PRAGMA integrity_check;"
-        ).fetchone()
+        connection = sqlite3.connect(
+            str(backup_path),
+            timeout=BACKUP_TIMEOUT
+        )
 
-        if integrity is None or integrity[0] != "ok":
+        integrity_results = connection.execute(
+            "PRAGMA integrity_check;"
+        ).fetchall()
+
+        if (
+            not integrity_results
+            or len(integrity_results) != 1
+            or integrity_results[0][0] != "ok"
+        ):
             return False
 
-        foreign_keys = connection.execute(
+        foreign_key_errors = connection.execute(
             "PRAGMA foreign_key_check;"
         ).fetchall()
 
-        if foreign_keys:
+        if foreign_key_errors:
             return False
 
         return True
 
+    except sqlite3.Error:
+        return False
+
     finally:
-        connection.close()
+
+        if connection is not None:
+            connection.close()
 
 
 # ============================================================
-# 4. REGISTER BACKUP HISTORY
+# 4. BACKUP HASH VERIFICATION
+# ============================================================
+
+def verify_backup_hash(
+    backup_path: Path,
+    expected_hash: str
+) -> bool:
+    """
+    Compare the actual file hash with
+    the previously registered SHA256 hash.
+    """
+
+    if not expected_hash:
+        return False
+
+    try:
+
+        actual_hash = calculate_file_hash(
+            Path(backup_path)
+        )
+
+        return actual_hash.lower() == expected_hash.lower()
+
+    except (OSError, ValueError):
+        return False
+
+
+# ============================================================
+# 5. REGISTER BACKUP HISTORY
 # ============================================================
 
 def register_backup(
@@ -132,7 +195,36 @@ def register_backup(
 ) -> int:
     """
     Save backup information into backup_history.
+
+    Schema compatibility:
+    - backup_name
+    - backup_path
+    - backup_type
+    - file_size
+    - file_hash
+    - created_by
+    - notes
     """
+
+    if not backup_name:
+        raise ValueError(
+            "Backup name is required."
+        )
+
+    if not backup_type or not backup_type.strip():
+        raise ValueError(
+            "Backup type is required."
+        )
+
+    if file_size < 0:
+        raise ValueError(
+            "File size cannot be negative."
+        )
+
+    if not file_hash:
+        raise ValueError(
+            "File hash is required."
+        )
 
     with get_connection() as connection:
 
@@ -164,7 +256,7 @@ def register_backup(
 
 
 # ============================================================
-# 5. CREATE DATABASE BACKUP
+# 6. CREATE DATABASE BACKUP
 # ============================================================
 
 def create_backup(
@@ -176,19 +268,29 @@ def create_backup(
     """
     Create a safe SQLite online backup.
 
-    The source database remains unchanged.
+    The original database remains unchanged.
+
+    A temporary file is created first.
+    The backup is verified before being
+    moved to its final destination.
     """
 
     source_path = (
         Path(database_path)
         if database_path is not None
-        else get_database_path()
+        else Path(get_database_path())
     )
 
-    if not source_path.is_file():
+    source_path = source_path.resolve()
 
+    if not source_path.is_file():
         raise FileNotFoundError(
             f"Database not found: {source_path}"
+        )
+
+    if not backup_type or not backup_type.strip():
+        raise ValueError(
+            "Backup type is required."
         )
 
     backup_directory = get_backup_directory()
@@ -205,43 +307,86 @@ def create_backup(
         backup_directory / backup_name
     )
 
+    temporary_path = None
+
     source_connection = None
     destination_connection = None
 
     try:
 
-        source_connection = sqlite3.connect(
-            str(source_path),
-            timeout=30
+        # Create a temporary file in the
+        # same directory for atomic replacement.
+
+        file_descriptor, temporary_name = (
+            tempfile.mkstemp(
+                prefix=".backup_",
+                suffix=".tmp",
+                dir=str(backup_directory)
+            )
         )
 
+        os.close(file_descriptor)
+
+        temporary_path = Path(temporary_name)
+
+        # Connect to source database.
+
+        source_connection = sqlite3.connect(
+            str(source_path),
+            timeout=BACKUP_TIMEOUT
+        )
+
+        source_connection.execute(
+            f"PRAGMA busy_timeout = {BACKUP_TIMEOUT * 1000};"
+        )
+
+        # Connect to temporary destination.
+
         destination_connection = sqlite3.connect(
-            str(backup_path)
+            str(temporary_path),
+            timeout=BACKUP_TIMEOUT
         )
 
         # SQLite online backup API.
+
         source_connection.backup(
-            destination_connection
+            destination_connection,
+            pages=256,
+            sleep=0.1
         )
 
         destination_connection.close()
         destination_connection = None
 
-        # Verify backup.
-        if not verify_backup(backup_path):
+        source_connection.close()
+        source_connection = None
 
+        # Verify temporary backup.
+
+        if not verify_backup(temporary_path):
             raise sqlite3.DatabaseError(
                 "Backup integrity verification failed."
             )
 
         # Calculate file information.
-        file_size = backup_path.stat().st_size
+
+        file_size = temporary_path.stat().st_size
 
         file_hash = calculate_file_hash(
+            temporary_path
+        )
+
+        # Move verified backup to final path.
+
+        os.replace(
+            temporary_path,
             backup_path
         )
 
+        temporary_path = None
+
         # Register backup history.
+
         backup_id = register_backup(
             backup_name=backup_name,
             backup_path=backup_path,
@@ -260,27 +405,37 @@ def create_backup(
             "file_size": file_size,
             "file_hash": file_hash,
             "backup_type": backup_type,
-            "verified": True
+            "verified": True,
+            "history_registered": True
         }
 
     except Exception:
+
+        if destination_connection is not None:
+            destination_connection.close()
+
+        if source_connection is not None:
+            source_connection.close()
+
+        # Remove temporary file.
+
+        if (
+            temporary_path is not None
+            and temporary_path.exists()
+        ):
+            temporary_path.unlink()
+
+        # Remove final file if history
+        # registration or another operation failed.
 
         if backup_path.exists():
             backup_path.unlink()
 
         raise
 
-    finally:
-
-        if source_connection is not None:
-            source_connection.close()
-
-        if destination_connection is not None:
-            destination_connection.close()
-
 
 # ============================================================
-# 6. LIST BACKUPS
+# 7. LIST BACKUPS
 # ============================================================
 
 def get_backup_history(
@@ -290,9 +445,9 @@ def get_backup_history(
     Return recent backup history.
     """
 
-    if limit < 1:
+    if not isinstance(limit, int) or limit < 1:
         raise ValueError(
-            "Limit must be greater than zero."
+            "Limit must be a positive integer."
         )
 
     with get_connection() as connection:
@@ -322,5 +477,200 @@ def get_backup_history(
 
 
 # ============================================================
-# 7. END
+# 8. RESTORE DATABASE
+# ============================================================
+
+def restore_database(
+    backup_path: Path,
+    target_path: Optional[Path] = None,
+    create_safety_copy: bool = True
+) -> dict:
+    """
+    Restore a database from a verified backup.
+
+    IMPORTANT:
+    Close the application and all database
+    connections before restoring.
+
+    A safety copy of the existing target
+    database is created before replacement.
+    """
+
+    backup_path = Path(backup_path).resolve()
+
+    target_path = (
+        Path(target_path)
+        if target_path is not None
+        else Path(get_database_path())
+    )
+
+    target_path = target_path.resolve()
+
+    if not backup_path.is_file():
+        raise FileNotFoundError(
+            f"Backup not found: {backup_path}"
+        )
+
+    if backup_path == target_path:
+        raise ValueError(
+            "Backup and target paths must be different."
+        )
+
+    if not verify_backup(backup_path):
+        raise sqlite3.DatabaseError(
+            "The selected backup is not valid."
+        )
+
+    target_path.parent.mkdir(
+        parents=True,
+        exist_ok=True
+    )
+
+    timestamp = datetime.now().strftime(
+        "%Y%m%d_%H%M%S_%f"
+    )
+
+    temporary_path = None
+    safety_copy_path = None
+
+    source_connection = None
+    destination_connection = None
+
+    try:
+
+        # Prepare temporary restored database.
+
+        file_descriptor, temporary_name = (
+            tempfile.mkstemp(
+                prefix=".restore_",
+                suffix=".tmp",
+                dir=str(target_path.parent)
+            )
+        )
+
+        os.close(file_descriptor)
+
+        temporary_path = Path(temporary_name)
+
+        # Copy backup into temporary database.
+
+        source_connection = sqlite3.connect(
+            str(backup_path),
+            timeout=BACKUP_TIMEOUT
+        )
+
+        destination_connection = sqlite3.connect(
+            str(temporary_path),
+            timeout=BACKUP_TIMEOUT
+        )
+
+        source_connection.backup(
+            destination_connection,
+            pages=256,
+            sleep=0.1
+        )
+
+        destination_connection.close()
+        destination_connection = None
+
+        source_connection.close()
+        source_connection = None
+
+        # Verify restored temporary database.
+
+        if not verify_backup(temporary_path):
+            raise sqlite3.DatabaseError(
+                "Restored database verification failed."
+            )
+
+        # Create safety copy of existing database.
+
+        if target_path.exists() and create_safety_copy:
+
+            safety_copy_path = (
+                target_path.parent
+                / (
+                    f"{target_path.stem}_pre_restore_"
+                    f"{timestamp}{target_path.suffix}"
+                )
+            )
+
+            safety_connection = sqlite3.connect(
+                str(target_path),
+                timeout=BACKUP_TIMEOUT
+            )
+
+            safety_destination = sqlite3.connect(
+                str(safety_copy_path),
+                timeout=BACKUP_TIMEOUT
+            )
+
+            try:
+
+                safety_connection.backup(
+                    safety_destination
+                )
+
+            finally:
+
+                safety_destination.close()
+                safety_connection.close()
+
+            if not verify_backup(safety_copy_path):
+                raise sqlite3.DatabaseError(
+                    "Safety copy verification failed."
+                )
+
+        # Remove old SQLite sidecar files.
+        # All application connections must be closed.
+
+        for suffix in ("-wal", "-shm"):
+
+            sidecar = Path(
+                str(target_path) + suffix
+            )
+
+            if sidecar.exists():
+                sidecar.unlink()
+
+        # Atomically replace target database.
+
+        os.replace(
+            temporary_path,
+            target_path
+        )
+
+        temporary_path = None
+
+        return {
+            "success": True,
+            "backup_path": str(backup_path),
+            "restored_database": str(target_path),
+            "safety_copy": (
+                str(safety_copy_path)
+                if safety_copy_path is not None
+                else None
+            ),
+            "verified": True
+        }
+
+    except Exception:
+
+        if destination_connection is not None:
+            destination_connection.close()
+
+        if source_connection is not None:
+            source_connection.close()
+
+        if (
+            temporary_path is not None
+            and temporary_path.exists()
+        ):
+            temporary_path.unlink()
+
+        raise
+
+
+# ============================================================
+# 9. END
 # ============================================================
