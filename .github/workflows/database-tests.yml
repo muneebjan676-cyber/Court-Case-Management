@@ -28,11 +28,85 @@ jobs:
         run: |
           python -m pip install --upgrade pip
 
-      - name: Verify Test Files
+      - name: Inspect Repository
         run: |
+          echo "=== Current Directory ==="
+          pwd
+
+          echo "=== Root Files ==="
           ls -la
+
+          echo "=== Tests Directory ==="
           ls -la tests
+
+          echo "=== Tracked Test Files ==="
+          git ls-files tests
+
+          echo "=== Python Version ==="
           python --version
+
+      - name: Diagnose Python Test Discovery
+        run: |
+          python - <<'PY'
+          import sys
+          import unittest
+          import importlib.util
+          from pathlib import Path
+
+          print("=== Python Import Diagnostics ===")
+          print("Python:", sys.version)
+          print("Working directory:", Path.cwd())
+
+          print("\n=== Test File Check ===")
+          test_file = Path("tests/test_database.py")
+          init_file = Path("tests/__init__.py")
+
+          print("test_database.py exists:", test_file.exists())
+          print("__init__.py exists:", init_file.exists())
+
+          print("\n=== Package Import Check ===")
+
+          try:
+              spec = importlib.util.find_spec("tests")
+              print("tests package:", spec)
+              import tests
+              print("tests imported from:", tests.__file__)
+
+              import tests.test_database as test_module
+              print("Test module imported successfully")
+
+              print("\n=== Test Class Check ===")
+              print("TestDatabase exists:",
+                    hasattr(test_module, "TestDatabase"))
+
+              suite = unittest.defaultTestLoader.loadTestsFromModule(
+                  test_module
+              )
+
+              print("Tests found by module import:", suite.countTestCases())
+
+          except Exception:
+              import traceback
+              print("IMPORT ERROR:")
+              traceback.print_exc()
+
+          print("\n=== Discovery Check ===")
+
+          try:
+              suite = unittest.defaultTestLoader.discover(
+                  start_dir="tests",
+                  pattern="test_*.py",
+                  top_level_dir="."
+              )
+
+              print("Tests found by discovery:", suite.countTestCases())
+
+          except Exception:
+              import traceback
+              print("DISCOVERY ERROR:")
+              traceback.print_exc()
+              raise
+          PY
 
       - name: Run Database Tests
         run: |
