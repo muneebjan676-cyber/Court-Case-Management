@@ -12,7 +12,7 @@ on:
 
 jobs:
   database-tests:
-    name: Diagnose and Run Database Tests
+    name: Run Database Tests
     runs-on: ubuntu-latest
 
     steps:
@@ -24,30 +24,17 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Show Repository Location
+      - name: Install Dependencies
         run: |
-          pwd
-          git log -1 --oneline
+          python -m pip install --upgrade pip
 
-      - name: Inspect Project Files
+      - name: Verify Test Files
         run: |
-          echo "Repository files:"
-          find . -maxdepth 3 -type f | sort
-
-      - name: Check Python Test Files
-        run: |
+          ls -la
+          ls -la tests
           python --version
-          python -c "from pathlib import Path; print('Test file:', Path('tests/test_database.py').exists()); print('Package file:', Path('tests/__init__.py').exists())"
-
-      - name: Check Test Discovery
-        run: |
-          python -m unittest discover \
-            -s tests \
-            -p "test_*.py" \
-            -t . \
-            -v
 
       - name: Run Database Tests
         run: |
-          python -m unittest tests.test_database -v
+          python -m unittest discover -s tests -p "test_*.py" -t . -v
           
