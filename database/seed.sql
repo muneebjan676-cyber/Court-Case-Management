@@ -2,6 +2,8 @@
 -- ============================================================
 -- د محکمې د دوسیو مدیریت
 -- Initial Database Seed Data
+-- SQLite
+-- Version: 1.1
 -- ============================================================
 
 PRAGMA foreign_keys = ON;
@@ -10,63 +12,61 @@ BEGIN TRANSACTION;
 
 -- ============================================================
 -- 1. MAIN CASE CATEGORIES
+-- Prevent duplicate root categories
 -- ============================================================
 
-INSERT OR IGNORE INTO categories
+INSERT INTO categories
 (name, parent_id, sort_order, is_system)
-VALUES
-('صلحې ته تللي دوسيې', NULL, 1, 1),
-('صورت الدعوی', NULL, 2, 1),
-('دفع الدعوی', NULL, 3, 1),
-('جلب شوي', NULL, 4, 1),
-('زنګ ورته شوی', NULL, 5, 1),
-('نقض شوي', NULL, 6, 1),
-('نوي دوسيې', NULL, 7, 1),
-('خارج شوې دوسيې', NULL, 8, 1);
+SELECT
+    v.name, NULL, v.sort_order, 1
+FROM (
+    SELECT 'صلحې ته تللي دوسيې' AS name, 1 AS sort_order
+    UNION ALL SELECT 'صورت الدعوی', 2
+    UNION ALL SELECT 'دفع الدعوی', 3
+    UNION ALL SELECT 'جلب شوي', 4
+    UNION ALL SELECT 'زنګ ورته شوی', 5
+    UNION ALL SELECT 'نقض شوي', 6
+    UNION ALL SELECT 'نوي دوسيې', 7
+    UNION ALL SELECT 'خارج شوې دوسيې', 8
+) AS v
+WHERE NOT EXISTS (
+    SELECT 1
+    FROM categories c
+    WHERE c.name = v.name
+      AND c.parent_id IS NULL
+);
 
 -- ============================================================
 -- 2. CLOSED CASE SUBCATEGORIES
 -- ============================================================
 
-INSERT OR IGNORE INTO categories
+INSERT INTO categories
 (name, parent_id, sort_order, is_system)
 SELECT
-    'فيصله شوي', id, 1, 1
-FROM categories
-WHERE name = 'خارج شوې دوسيې'
-AND parent_id IS NULL;
-
-INSERT OR IGNORE INTO categories
-(name, parent_id, sort_order, is_system)
-SELECT
-    'قرار تائيد صلح', id, 2, 1
-FROM categories
-WHERE name = 'خارج شوې دوسيې'
-AND parent_id IS NULL;
-
-INSERT OR IGNORE INTO categories
-(name, parent_id, sort_order, is_system)
-SELECT
-    'قرار ترک خصومت', id, 3, 1
-FROM categories
-WHERE name = 'خارج شوې دوسيې'
-AND parent_id IS NULL;
-
-INSERT OR IGNORE INTO categories
-(name, parent_id, sort_order, is_system)
-SELECT
-    'قرار عدم صلاحیت موضوعي', id, 4, 1
-FROM categories
-WHERE name = 'خارج شوې دوسيې'
-AND parent_id IS NULL;
-
-INSERT OR IGNORE INTO categories
-(name, parent_id, sort_order, is_system)
-SELECT
-    'قرار عدم صلاحیت حوزوي', id, 5, 1
-FROM categories
-WHERE name = 'خارج شوې دوسيې'
-AND parent_id IS NULL;
+    v.name,
+    parent.id,
+    v.sort_order,
+    1
+FROM (
+    SELECT 'فيصله شوي' AS name, 1 AS sort_order
+    UNION ALL SELECT 'قرار تائيد صلح', 2
+    UNION ALL SELECT 'قرار ترک خصومت', 3
+    UNION ALL SELECT 'قرار عدم صلاحیت موضوعي', 4
+    UNION ALL SELECT 'قرار عدم صلاحیت حوزوي', 5
+) AS v
+JOIN (
+    SELECT MIN(id) AS id
+    FROM categories
+    WHERE name = 'خارج شوې دوسيې'
+      AND parent_id IS NULL
+) AS parent
+WHERE parent.id IS NOT NULL
+AND NOT EXISTS (
+    SELECT 1
+    FROM categories c
+    WHERE c.name = v.name
+      AND c.parent_id = parent.id
+);
 
 -- ============================================================
 -- 3. AFGHAN SOLAR HIJRI MONTHS
@@ -161,7 +161,15 @@ VALUES
 -- ============================================================
 
 INSERT OR IGNORE INTO court_settings
-(id, country, province, court_name, judicial_zone, court_division, section)
+(
+    id,
+    country,
+    province,
+    court_name,
+    judicial_zone,
+    court_division,
+    section
+)
 VALUES
 (
     1,
@@ -172,6 +180,10 @@ VALUES
     'د تجارت دیوان',
     'باء جزء'
 );
+
+-- ============================================================
+-- 8. COMMIT TRANSACTION
+-- ============================================================
 
 COMMIT;
 
