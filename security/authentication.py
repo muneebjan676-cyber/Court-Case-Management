@@ -96,7 +96,7 @@ def create_password(password):
         salt
     )
 
-    with get_security_connection() as connection:
+    with closing(get_security_connection()) as connection:
 
         connection.execute(
             """
@@ -117,7 +117,7 @@ def verify_password(password):
     if not is_password_set():
         return False
 
-    with get_security_connection() as connection:
+    with closing(get_security_connection()) as connection:
 
         result = connection.execute(
             """
@@ -160,7 +160,7 @@ def change_password(old_password, new_password):
         salt
     )
 
-    with get_security_connection() as connection:
+    with closing(get_security_connection()) as connection:
 
         connection.execute(
             """
