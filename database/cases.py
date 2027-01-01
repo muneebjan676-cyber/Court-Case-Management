@@ -67,6 +67,44 @@ def _validate_boolean(value, field_name):
         )
 
 
+def _validate_category_assignment(conn, category_id, subcategory_id):
+    """Ensure a selected subcategory belongs to the selected root category."""
+    if category_id is None:
+        if subcategory_id is not None:
+            raise ValueError("فرعي کټګوري باید له اصلي کټګورۍ سره وټاکل شي.")
+        return
+
+    _validate_id(category_id, "Category ID")
+    category = conn.execute(
+        """
+        SELECT id, parent_id, is_active
+        FROM categories
+        WHERE id = ?
+        """,
+        (category_id,)
+    ).fetchone()
+
+    if category is None or category["parent_id"] is not None or not category["is_active"]:
+        raise ValueError("اصلي کټګوري ناسمه یا غیرفعاله ده.")
+
+    if subcategory_id is not None:
+        _validate_id(subcategory_id, "Subcategory ID")
+        subcategory = conn.execute(
+            """
+            SELECT id, parent_id, is_active
+            FROM categories
+            WHERE id = ?
+            """,
+            (subcategory_id,)
+        ).fetchone()
+        if (
+            subcategory is None
+            or subcategory["parent_id"] != category_id
+            or not subcategory["is_active"]
+        ):
+            raise ValueError("فرعي کټګوري له ټاکل شوې اصلي کټګورۍ سره تړاو نه لري.")
+
+
 # ============================================================
 # 2. CREATE CASE
 # ============================================================
@@ -107,6 +145,10 @@ def create_case(
 
     with database_connection() as conn:
         with transaction(conn):
+
+            _validate_category_assignment(
+                conn, category_id, subcategory_id
+            )
 
             cursor = conn.execute(
                 """
@@ -286,6 +328,23 @@ def update_case(case_id, **fields):
 
     with database_connection() as conn:
         with transaction(conn):
+
+            current = conn.execute(
+                """
+                SELECT category_id, subcategory_id
+                FROM cases
+                WHERE id = ? AND is_deleted = 0
+                """,
+                (case_id,)
+            ).fetchone()
+            if current is None:
+                raise ValueError("دوسیه ونه موندل شوه.")
+
+            _validate_category_assignment(
+                conn,
+                fields.get("category_id", current["category_id"]),
+                fields.get("subcategory_id", current["subcategory_id"])
+            )
 
             cursor = conn.execute(
                 f"""
