@@ -253,6 +253,7 @@ def register_backup(
             )
         )
 
+        connection.commit()
         return cursor.lastrowid
 
 
