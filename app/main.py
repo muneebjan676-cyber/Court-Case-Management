@@ -11,6 +11,7 @@ from PySide6.QtWidgets import QApplication, QMessageBox
 from PySide6.QtGui import QFont
 
 from security.login_window import LoginWindow
+from database.cases import count_cases, get_case_statistics
 
 # د پروژې اصلي مسیر
 PROJECT_ROOT = Path(__file__).resolve().parent
