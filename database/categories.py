@@ -72,11 +72,17 @@ def create_category(name, parent_id=None, sort_order=0):
         with transaction(conn):
             if parent_id is not None:
                 parent = conn.execute(
-                    "SELECT id, is_active FROM categories WHERE id = ?",
+                    "SELECT id, parent_id, is_active FROM categories WHERE id = ?",
                     (parent_id,)
                 ).fetchone()
-                if parent is None or not parent["is_active"]:
-                    raise ValueError("اصلي کټګوري ونه موندل شوه یا غیرفعاله ده.")
+                if (
+                    parent is None
+                    or parent["parent_id"] is not None
+                    or not parent["is_active"]
+                ):
+                    raise ValueError(
+                        "فرعي کټګوري باید د یوې فعالې اصلي کټګورۍ لاندې جوړه شي."
+                    )
 
             duplicate = conn.execute(
                 """
