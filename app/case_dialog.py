@@ -34,6 +34,7 @@ class CaseDialog(QDialog):
         self.category = QComboBox()
         self.subcategory = QComboBox()
         self.subcategory.addItem("— فرعي کټګوري نه لري —", None)
+        self.category.addItem("— اصلي کټګوري نه لري —", None)
         self._categories = list_categories()
         for item in self._categories:
             self.category.addItem(item["name"], item["id"])
