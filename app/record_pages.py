@@ -172,15 +172,16 @@ class RecordPage(QWidget):
         selected = ["id"] + [column for _label, column in self.config["columns"]]
         query = f"SELECT {', '.join(selected)} FROM {table}"
         params = []
-        if table == "persons":
-            query += " WHERE is_deleted = 0"
-        elif table == "documents":
-            query += " WHERE is_deleted = 0"
+        filters = []
+        if table in ("persons", "documents"):
+            filters.append("is_deleted = 0")
         term = self.search.text().strip()
         if term:
             clauses = [f"CAST({col} AS TEXT) LIKE ?" for col in self.config["search"]]
-            query += " WHERE " + " OR ".join(clauses)
-            params = [f"%{term}%"] * len(clauses)
+            filters.append("(" + " OR ".join(clauses) + ")")
+            params.extend([f"%{term}%"] * len(clauses))
+        if filters:
+            query += " WHERE " + " AND ".join(filters)
         query += " ORDER BY id DESC LIMIT 500"
         try:
             with database_connection() as conn:
