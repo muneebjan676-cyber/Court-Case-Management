@@ -13,6 +13,9 @@ from PySide6.QtWidgets import (
     QMessageBox,
 )
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QFont
+
+from app.branding import CREATOR_NAME, make_app_icon, make_logo_pixmap
 
 from security.authentication import (
     is_password_set,
@@ -29,6 +32,7 @@ class LoginWindow(QDialog):
         self.authenticated = False
 
         self.setWindowTitle("د محکمې د دوسیو مدیریت")
+        self.setWindowIcon(make_app_icon())
         self.setFixedSize(400, 300)
         self.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
 
@@ -38,7 +42,17 @@ class LoginWindow(QDialog):
 
         layout = QVBoxLayout(self)
         layout.setSpacing(15)
-        layout.setContentsMargins(30, 30, 30, 30)
+        layout.setContentsMargins(30, 20, 30, 24)
+
+        logo = QLabel()
+        logo.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        logo.setPixmap(make_logo_pixmap(100, 100))
+        layout.addWidget(logo)
+
+        creator = QLabel(CREATOR_NAME)
+        creator.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        creator.setFont(QFont('Arabic Typesetting', 23, QFont.Weight.Bold))
+        layout.addWidget(creator)
 
         title = QLabel("د محکمې د دوسیو مدیریت")
         title.setAlignment(Qt.AlignmentFlag.AlignCenter)
