@@ -34,12 +34,16 @@ if str(PROJECT_ROOT) not in sys.path:
 from security.login_window import LoginWindow
 from database.cases import (
     count_cases,
+    create_case,
     delete_case,
+    get_case,
+    update_case,
     get_case_statistics,
     list_cases,
     search_cases,
 )
 from database.initialization import initialize_database
+from app.case_dialog import CaseDialog
 
 
 class CourtManagementApp(QMainWindow):
@@ -243,9 +247,14 @@ class CourtManagementApp(QMainWindow):
         layout.addWidget(table)
 
         actions_row = QHBoxLayout()
+        add_btn = QPushButton("نوې دوسیه")
+        edit_btn = QPushButton("سمون")
         delete_btn = QPushButton("حذف")
-        delete_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        for action_button in (add_btn, edit_btn, delete_btn):
+            action_button.setCursor(Qt.CursorShape.PointingHandCursor)
         actions_row.addStretch()
+        actions_row.addWidget(add_btn)
+        actions_row.addWidget(edit_btn)
         actions_row.addWidget(delete_btn)
         layout.addLayout(actions_row)
 
@@ -271,6 +280,32 @@ class CourtManagementApp(QMainWindow):
                     cell = QTableWidgetItem(val)
                     cell.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
                     table.setItem(r_idx, c_idx, cell)
+
+        def selected_case():
+            row = table.currentRow()
+            if row < 0:
+                QMessageBox.information(page, "خبرتیا", "لومړی له جدول څخه دوسیه وټاکئ.")
+                return None
+            id_item = table.item(row, 0)
+            if not id_item or not id_item.text().isdigit():
+                QMessageBox.warning(page, "تېروتنه", "د دوسیې آی ډي ناسمه ده.")
+                return None
+            return get_case(int(id_item.text()))
+
+        def add_new_case():
+            dialog = CaseDialog(page)
+            if dialog.exec() == dialog.DialogCode.Accepted:
+                load_rows()
+                self.refresh_dashboard()
+
+        def edit_selected_case():
+            case = selected_case()
+            if not case:
+                return
+            dialog = CaseDialog(page, case=case)
+            if dialog.exec() == dialog.DialogCode.Accepted:
+                load_rows()
+                self.refresh_dashboard()
 
         def delete_selected_case():
             row = table.currentRow()
@@ -306,7 +341,10 @@ class CourtManagementApp(QMainWindow):
 
         search_btn.clicked.connect(lambda: load_rows())
         search_input.returnPressed.connect(lambda: load_rows())
+        add_btn.clicked.connect(add_new_case)
+        edit_btn.clicked.connect(edit_selected_case)
         delete_btn.clicked.connect(delete_selected_case)
+        table.doubleClicked.connect(lambda *_: edit_selected_case())
 
         load_rows()
         return page
