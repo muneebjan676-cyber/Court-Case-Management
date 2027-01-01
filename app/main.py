@@ -1,4 +1,3 @@
-
 """
 د محکمې د دوسیو مدیریت
 Professional Court Case Management System
@@ -96,7 +95,11 @@ class CourtManagementApp(QMainWindow):
             )
 
             sidebar_layout.addWidget(button)
-            self.pages.addWidget(self.create_page(item))
+
+            if index == 0:
+                self.pages.addWidget(self.create_dashboard_page())
+            else:
+                self.pages.addWidget(self.create_page(item))
 
         sidebar_layout.addStretch()
 
@@ -119,6 +122,62 @@ class CourtManagementApp(QMainWindow):
 
         main_layout.addWidget(content, 1)
         main_layout.addWidget(sidebar)
+
+    def create_dashboard_page(self):
+
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setAlignment(Qt.AlignmentFlag.AlignTop)
+
+        heading = QLabel("عمومي داشبورډ")
+        heading.setObjectName("page_title")
+        heading.setAlignment(Qt.AlignmentFlag.AlignRight)
+        layout.addWidget(heading)
+        layout.addSpacing(15)
+
+        total_cases = 0
+        open_cases = 0
+        closed_cases = 0
+
+        try:
+            total_cases = count_cases()
+            stats = get_case_statistics() or {}
+            total_cases = stats.get("total", total_cases)
+            closed_cases = stats.get("closed", 0)
+            open_cases = stats.get("open", total_cases - closed_cases)
+        except Exception as error:
+            err_label = QLabel(f"د شمېرو په راخیستلو کې ستونزه: {error}")
+            err_label.setAlignment(Qt.AlignmentFlag.AlignRight)
+            layout.addWidget(err_label)
+            return page
+
+        cards_layout = QHBoxLayout()
+        cards_layout.setSpacing(15)
+
+        for title, value in [
+            ("ټولې دوسیې", total_cases),
+            ("پرانیستې دوسیې", open_cases),
+            ("تړل شوې دوسیې", closed_cases),
+        ]:
+            card = QFrame()
+            card.setObjectName("stat_card")
+            card_layout = QVBoxLayout(card)
+            card_layout.setContentsMargins(18, 16, 18, 16)
+
+            lbl_title = QLabel(title)
+            lbl_title.setAlignment(Qt.AlignmentFlag.AlignRight)
+            lbl_title.setObjectName("stat_title")
+
+            lbl_value = QLabel(str(value))
+            lbl_value.setAlignment(Qt.AlignmentFlag.AlignRight)
+            lbl_value.setObjectName("stat_value")
+
+            card_layout.addWidget(lbl_title)
+            card_layout.addWidget(lbl_value)
+            cards_layout.addWidget(card)
+
+        layout.addLayout(cards_layout)
+        return page
 
     def create_page(self, title):
 
@@ -199,6 +258,23 @@ def main():
         #description {
             font-size: 17px;
             color: #667085;
+        }
+
+        #stat_card {
+            background-color: white;
+            border: 1px solid #d0d7de;
+            border-radius: 8px;
+        }
+
+        #stat_title {
+            font-size: 16px;
+            color: #667085;
+        }
+
+        #stat_value {
+            font-size: 26px;
+            font-weight: bold;
+            color: #172b4d;
         }
     """)
 
