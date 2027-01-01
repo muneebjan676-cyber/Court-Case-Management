@@ -1,0 +1,58 @@
+
+name: Database Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: SQLite Database Testing
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Verify Test Files
+        run: |
+          test -f tests/__init__.py
+          test -f tests/test_database.py
+
+      - name: Run Database Tests
+        run: |
+          python - <<'PY'
+          import unittest
+          import sys
+
+          loader = unittest.defaultTestLoader
+
+          suite = loader.discover(
+              start_dir="tests",
+              pattern="test_*.py",
+              top_level_dir="."
+          )
+
+          count = suite.countTestCases()
+
+          print(f"Discovered tests: {count}")
+
+          if count != 12:
+              print("ERROR: Expected 12 tests.")
+              sys.exit(1)
+
+          result = unittest.TextTestRunner(
+              verbosity=2
+          ).run(suite)
+
+          sys.exit(0 if result.wasSuccessful() else 1)
+          PY
+          
