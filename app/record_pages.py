@@ -172,6 +172,10 @@ class RecordPage(QWidget):
         selected = ["id"] + [column for _label, column in self.config["columns"]]
         query = f"SELECT {', '.join(selected)} FROM {table}"
         params = []
+        if table == "persons":
+            query += " WHERE is_deleted = 0"
+        elif table == "documents":
+            query += " WHERE is_deleted = 0"
         term = self.search.text().strip()
         if term:
             clauses = [f"CAST({col} AS TEXT) LIKE ?" for col in self.config["search"]]
@@ -222,6 +226,15 @@ class RecordPage(QWidget):
                 QMessageBox.warning(self, "اړین معلومات", "د سند عنوان او فایل مسیر اړین دي.")
                 return
         try:
+            if table == "documents":
+                from pathlib import Path
+                file_path = values.get("file_path")
+                values["file_name"] = Path(file_path).name
+                try:
+                    values["file_size"] = Path(file_path).stat().st_size
+                except OSError:
+                    raise ValueError("د سند ټاکل شوی فایل نه موندل کېږي.")
+                values["file_extension"] = Path(file_path).suffix.lstrip(".").lower() or None
             with database_connection() as conn, transaction(conn):
                 if record_id is None:
                     columns = list(values)
@@ -232,8 +245,9 @@ class RecordPage(QWidget):
                     )
                 else:
                     assignments = ", ".join(f"{key}=?" for key in values)
+                    timestamp_update = "" if table == "documents" else ", updated_at=CURRENT_TIMESTAMP"
                     conn.execute(
-                        f"UPDATE {table} SET {assignments}, updated_at=CURRENT_TIMESTAMP WHERE id=?",
+                        f"UPDATE {table} SET {assignments}{timestamp_update} WHERE id=?",
                         [values[key] for key in values] + [record_id]
                     )
             self.load_rows()
