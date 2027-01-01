@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
     QTableWidgetItem,
     QHeaderView,
     QMessageBox,
+    QFileDialog,
 )
 from PySide6.QtGui import QFont
 from PySide6.QtCore import Qt
@@ -45,6 +46,7 @@ from database.cases import (
 from database.initialization import initialize_database
 from app.case_dialog import CaseDialog
 from app.record_pages import RecordPage
+from app.category_manager import CategoryManagerDialog
 
 
 class CourtManagementApp(QMainWindow):
@@ -396,6 +398,56 @@ class CourtManagementApp(QMainWindow):
         info.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignTop)
         info.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         layout.addWidget(info)
+
+        categories_button = QPushButton("د دوسیو کټګورۍ تنظیمول")
+        backup_button = QPushButton("اوسنی ډیټابیس بیک‌اپ کول")
+        restore_button = QPushButton("له بیک‌اپ څخه ډیټابیس بېرته راوستل")
+        layout.addWidget(categories_button)
+        layout.addWidget(backup_button)
+        layout.addWidget(restore_button)
+
+        categories_button.clicked.connect(
+            lambda: CategoryManagerDialog(self).exec()
+        )
+
+        def create_backup_now():
+            try:
+                from database.backup import create_backup
+                result = create_backup()
+                QMessageBox.information(
+                    page, "بیک‌اپ جوړ شو",
+                    "بیک‌اپ په بریالیتوب جوړ او تایید شو.\\n" + result["backup_path"]
+                )
+            except Exception as error:
+                QMessageBox.critical(page, "بیک‌اپ ناکام شو", str(error))
+
+        def restore_backup_now():
+            path, _ = QFileDialog.getOpenFileName(
+                page, "د بیک‌اپ فایل وټاکئ", "", "SQLite Database (*.db)"
+            )
+            if not path:
+                return
+            answer = QMessageBox.question(
+                page, "د بیک‌اپ تایید",
+                "د اوسني ډیټابیس پر ځای د ټاکل شوي بیک‌اپ معلومات راوګرځول شي؟\\n"
+                "مخکې له بدلون څخه د اوسني ډیټابیس خوندي کاپي جوړېږي.",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
+            )
+            if answer != QMessageBox.StandardButton.Yes:
+                return
+            try:
+                from database.backup import restore_database
+                result = restore_database(path)
+                QMessageBox.information(
+                    page, "بېرته راوستل بشپړ شول",
+                    "ډیټابیس بېرته راوستل شو. د بدلونونو د تازه کېدو لپاره پروګرام بند او بیا پرانیزئ.\\n"
+                    + str(result.get("safety_copy") or "")
+                )
+            except Exception as error:
+                QMessageBox.critical(page, "بېرته راوستل ناکام شول", str(error))
+
+        backup_button.clicked.connect(create_backup_now)
+        restore_button.clicked.connect(restore_backup_now)
         return page
 
 
