@@ -9,6 +9,7 @@ import hmac
 import secrets
 import sqlite3
 import os
+from contextlib import closing
 
 from pathlib import Path
 
@@ -72,7 +73,7 @@ def hash_password(password, salt):
 
 def is_password_set():
 
-    with get_security_connection() as connection:
+    with closing(get_security_connection()) as connection:
 
         result = connection.execute(
             "SELECT id FROM authentication WHERE id = 1"
