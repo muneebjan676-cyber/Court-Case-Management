@@ -29,8 +29,10 @@ class TestJudicialWorkflows(unittest.TestCase):
         self.temp_dir.cleanup()
 
     def test_transfer_uses_schema_columns_and_updates_case_category(self):
-        root_id = create_category("د ازموینې نوې څانګه")
-        child_id = create_category("د ازموینې فرعي څانګه", parent_id=root_id)
+        root = create_category("د ازموینې نوې څانګه")
+        root_id = root["id"]
+        child = create_category("د ازموینې فرعي څانګه", parent_id=root_id)
+        child_id = child["id"]
         record = create_case_transfer(
             self.case_id, "1405/10/11",
             new_category_id=root_id,
