@@ -47,5 +47,6 @@
       "perMachine": false,
       "allowToChangeInstallationDirectory": true
     }
-  }
+  },
+  "type": "module"
 }
