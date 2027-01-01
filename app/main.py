@@ -10,7 +10,12 @@ from PySide6.QtWidgets import QApplication, QMessageBox
 from PySide6.QtGui import QFont
 
 from security.login_window import LoginWindow
-from database.cases import count_cases, get_case_statistics
+from database.cases import (
+    count_cases,
+    get_case_statistics,
+    list_cases,
+    search_cases,
+)
 
 # د پروژې اصلي مسیر
 PROJECT_ROOT = Path(__file__).resolve().parent
@@ -29,6 +34,10 @@ from PySide6.QtWidgets import (
     QPushButton,
     QStackedWidget,
     QFrame,
+    QLineEdit,
+    QTableWidget,
+    QTableWidgetItem,
+    QHeaderView,
 )
 from PySide6.QtCore import Qt
 
@@ -98,6 +107,8 @@ class CourtManagementApp(QMainWindow):
 
             if index == 0:
                 self.pages.addWidget(self.create_dashboard_page())
+            elif index == 1:
+                self.pages.addWidget(self.create_cases_page())
             else:
                 self.pages.addWidget(self.create_page(item))
 
@@ -177,6 +188,73 @@ class CourtManagementApp(QMainWindow):
             cards_layout.addWidget(card)
 
         layout.addLayout(cards_layout)
+        return page
+
+    def create_cases_page(self):
+
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setAlignment(Qt.AlignmentFlag.AlignTop)
+
+        heading = QLabel("د دوسیو مدیریت")
+        heading.setObjectName("page_title")
+        heading.setAlignment(Qt.AlignmentFlag.AlignRight)
+        layout.addWidget(heading)
+        layout.addSpacing(12)
+
+        search_row = QHBoxLayout()
+        search_input = QLineEdit()
+        search_input.setPlaceholderText("لټون: شمېره، عنوان، قاضي یا کارمند...")
+        search_input.setAlignment(Qt.AlignmentFlag.AlignRight)
+
+        search_btn = QPushButton("لټون")
+        search_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+
+        search_row.addWidget(search_btn)
+        search_row.addWidget(search_input, 1)
+        layout.addLayout(search_row)
+        layout.addSpacing(12)
+
+        table = QTableWidget(0, 5)
+        table.setHorizontalHeaderLabels([
+            "شمېره",
+            "د دوسیې شمېره",
+            "عنوان",
+            "وضعیت",
+            "قاضي / کارمند",
+        ])
+        table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        layout.addWidget(table)
+
+        def load_rows(query_text=""):
+            try:
+                text = query_text.strip()
+                rows = search_cases(text) if text else list_cases()
+            except Exception as error:
+                QMessageBox.warning(page, "تېروتنه", f"د دوسیو لست رانغی: {error}")
+                return
+
+            table.setRowCount(len(rows))
+            for r_idx, item in enumerate(rows):
+                assignee = item.get("assigned_judge") or item.get("assigned_employee") or ""
+                values = [
+                    str(item.get("id", "")),
+                    str(item.get("case_number", "")),
+                    str(item.get("case_title", "")),
+                    str(item.get("procedural_status", "")),
+                    str(assignee),
+                ]
+                for c_idx, val in enumerate(values):
+                    cell = QTableWidgetItem(val)
+                    cell.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+                    table.setItem(r_idx, c_idx, cell)
+
+        search_btn.clicked.connect(lambda: load_rows(search_input.text()))
+        search_input.returnPressed.connect(lambda: load_rows(search_input.text()))
+
+        load_rows()
         return page
 
     def create_page(self, title):
