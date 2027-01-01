@@ -13,22 +13,27 @@ from pathlib import Path
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
+USER_DATA_DIR = Path.home() / ".court_case_management"
+SECURITY_DB = USER_DATA_DIR / "security.db"
+LEGACY_SECURITY_DB = PROJECT_ROOT / "database" / "security.db"
 
-SECURITY_DB = (
-    PROJECT_ROOT
-    / "database"
-    / "security.db"
-)
+
+def _prepare_security_database() -> None:
+    """Keep authentication data outside the source repository.
+
+    Migrate the legacy local file once, without overwriting an existing
+    user-data database.
+    """
+    USER_DATA_DIR.mkdir(parents=True, exist_ok=True)
+    if not SECURITY_DB.exists() and LEGACY_SECURITY_DB.is_file():
+        import shutil
+        shutil.copy2(LEGACY_SECURITY_DB, SECURITY_DB)
 
 
 def get_security_connection():
 
-    SECURITY_DB.parent.mkdir(
-        parents=True,
-        exist_ok=True
-    )
-
-    connection = sqlite3.connect(SECURITY_DB)
+    _prepare_security_database()
+    connection = sqlite3.connect(SECURITY_DB, timeout=30)
 
     connection.execute("""
         CREATE TABLE IF NOT EXISTS authentication (
