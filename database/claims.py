@@ -17,7 +17,7 @@ Claims Management Module
 import sqlite3
 
 from database.connection import (
-    database_connection,
+    get_connection,
     transaction
 )
 
@@ -174,7 +174,7 @@ def create_claim(
     claim_amount = _validate_amount(claim_amount)
     currency = _validate_currency(currency)
 
-    conn = database_connection()
+    conn = get_connection()
 
     try:
         with transaction(conn):
