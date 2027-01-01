@@ -3,12 +3,11 @@ from pathlib import Path
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QGuiApplication
 from PIL import Image
-
-from app.branding import make_logo_pixmap
+import sys
 
 root = Path(__file__).resolve().parents[1]
-import sys
 sys.path.insert(0, str(root))
+from app.branding import make_logo_pixmap
 app = QGuiApplication([])
 png_path = root / "assets" / "court_case_management.png"
 ico_path = root / "assets" / "court_case_management.ico"
