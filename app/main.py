@@ -26,7 +26,7 @@ from PySide6.QtGui import QFont
 from PySide6.QtCore import Qt
 
 # د پروژې اصلي مسیر
-PROJECT_ROOT = Path(__file__).resolve().parent
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
