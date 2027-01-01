@@ -4,6 +4,8 @@ import unittest
 from app.case_dialog import CaseDialog
 from app.category_manager import CategoryManagerDialog
 from app.record_pages import CONFIG, RecordDialog, RecordPage
+from app.judicial_workflows import JudicialWorkflowPage
+from app.auxiliary_pages import AuxiliaryManagementPage
 
 
 class TestDesktopUiModules(unittest.TestCase):
@@ -28,6 +30,8 @@ class TestDesktopUiModules(unittest.TestCase):
         self.assertTrue(callable(CategoryManagerDialog))
         self.assertTrue(callable(RecordPage))
         self.assertTrue(callable(RecordDialog))
+        self.assertTrue(callable(JudicialWorkflowPage))
+        self.assertTrue(callable(AuxiliaryManagementPage))
 
 
 if __name__ == "__main__":
