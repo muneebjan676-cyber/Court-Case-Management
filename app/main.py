@@ -1,3 +1,4 @@
+
 """
 د محکمې د دوسیو مدیریت
 Professional Court Case Management System
@@ -6,8 +7,20 @@ Professional Court Case Management System
 import sys
 from pathlib import Path
 
+from PySide6.QtWidgets import QApplication, QMessageBox
+from PySide6.QtGui import QFont
+
+from security.login_window import LoginWindow
+
+# د پروژې اصلي مسیر
+PROJECT_ROOT = Path(__file__).resolve().parent
+
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+
+# د اصلي پروګرام کړکۍ
 from PySide6.QtWidgets import (
-    QApplication,
     QMainWindow,
     QWidget,
     QVBoxLayout,
@@ -17,14 +30,7 @@ from PySide6.QtWidgets import (
     QStackedWidget,
     QFrame,
 )
-from PySide6.QtGui import QFont
 from PySide6.QtCore import Qt
-
-
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-
-if str(PROJECT_ROOT) not in sys.path:
-    sys.path.insert(0, str(PROJECT_ROOT))
 
 
 class CourtManagementApp(QMainWindow):
@@ -49,7 +55,6 @@ class CourtManagementApp(QMainWindow):
         main_layout.setContentsMargins(0, 0, 0, 0)
         main_layout.setSpacing(0)
 
-        # Sidebar
         sidebar = QFrame()
         sidebar.setFixedWidth(240)
         sidebar.setObjectName("sidebar")
@@ -83,14 +88,14 @@ class CourtManagementApp(QMainWindow):
             button = QPushButton(item)
             button.setObjectName("menu_button")
             button.setCursor(Qt.CursorShape.PointingHandCursor)
+
             button.clicked.connect(
-                lambda checked=False, i=index: self.pages.setCurrentIndex(i)
+                lambda checked=False, i=index:
+                self.pages.setCurrentIndex(i)
             )
 
             sidebar_layout.addWidget(button)
-
-            page = self.create_page(item)
-            self.pages.addWidget(page)
+            self.pages.addWidget(self.create_page(item))
 
         sidebar_layout.addStretch()
 
@@ -99,7 +104,6 @@ class CourtManagementApp(QMainWindow):
         version.setObjectName("version")
         sidebar_layout.addWidget(version)
 
-        # Main content
         content = QWidget()
         content_layout = QVBoxLayout(content)
         content_layout.setContentsMargins(25, 20, 25, 25)
@@ -197,6 +201,13 @@ def main():
         }
     """)
 
+    # لومړی د امنیت کړکۍ پرانیستل
+    login = LoginWindow()
+
+    if login.exec() != login.DialogCode.Accepted:
+        sys.exit(0)
+
+    # له بریالي ننوتلو وروسته اصلي سیستم
     window = CourtManagementApp()
     window.show()
 
@@ -205,3 +216,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+    
