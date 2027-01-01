@@ -19,6 +19,8 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install
+      - name: Check Electron main process syntax
+        run: node --check main.cjs
       - name: Build renderer
         run: npm run build
       - name: Build installer and portable EXE
