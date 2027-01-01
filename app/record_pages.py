@@ -53,7 +53,7 @@ CONFIG = {
         "fields": [
             ("document_title", "د سند عنوان *", "text"), ("file_path", "د فایل مسیر *", "file"),
             ("document_type", "د سند ډول", "text"), ("description", "تشریحات", "memo"),
-            ("file_extension", "د فایل توسیع", "text")
+            ("file_extension", "د فایل توسیع", "text"), ("case_id", "اړوند دوسیه (اختیاري)", "case")
         ],
         "search": ["document_title", "document_type", "description", "file_path"]
     }
@@ -240,10 +240,15 @@ class RecordPage(QWidget):
                 if record_id is None:
                     columns = list(values)
                     marks = ", ".join("?" for _ in columns)
-                    conn.execute(
+                    cursor = conn.execute(
                         f"INSERT INTO {table} ({', '.join(columns)}) VALUES ({marks})",
                         [values[key] for key in columns]
                     )
+                    if table == "documents" and values.get("case_id") is not None:
+                        conn.execute(
+                            "INSERT INTO document_links (document_id, case_id, relation_type) VALUES (?, ?, ?)",
+                            (cursor.lastrowid, values["case_id"], "case_document")
+                        )
                 else:
                     assignments = ", ".join(f"{key}=?" for key in values)
                     timestamp_update = "" if table == "documents" else ", updated_at=CURRENT_TIMESTAMP"
@@ -251,6 +256,13 @@ class RecordPage(QWidget):
                         f"UPDATE {table} SET {assignments}{timestamp_update} WHERE id=?",
                         [values[key] for key in values] + [record_id]
                     )
+                    if table == "documents":
+                        conn.execute("DELETE FROM document_links WHERE document_id=?", (record_id,))
+                        if values.get("case_id") is not None:
+                            conn.execute(
+                                "INSERT INTO document_links (document_id, case_id, relation_type) VALUES (?, ?, ?)",
+                                (record_id, values["case_id"], "case_document")
+                            )
             self.load_rows()
         except Exception as error:
             QMessageBox.critical(self, "ثبت ناکام شو", str(error))
