@@ -8,6 +8,7 @@ import hashlib
 import hmac
 import secrets
 import sqlite3
+import os
 
 from pathlib import Path
 
@@ -25,9 +26,17 @@ def _prepare_security_database() -> None:
     user-data database.
     """
     USER_DATA_DIR.mkdir(parents=True, exist_ok=True)
+
+    # Restrict local authentication data to the current OS user on POSIX.
+    if os.name != "nt":
+        USER_DATA_DIR.chmod(0o700)
+
     if not SECURITY_DB.exists() and LEGACY_SECURITY_DB.is_file():
         import shutil
         shutil.copy2(LEGACY_SECURITY_DB, SECURITY_DB)
+
+    if SECURITY_DB.exists() and os.name != "nt":
+        SECURITY_DB.chmod(0o600)
 
 
 def get_security_connection():
