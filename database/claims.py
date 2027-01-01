@@ -17,7 +17,7 @@ Claims Management Module
 import sqlite3
 
 from database.connection import (
-    database_connection,
+    get_connection,
     transaction
 )
 
@@ -174,7 +174,7 @@ def create_claim(
     claim_amount = _validate_amount(claim_amount)
     currency = _validate_currency(currency)
 
-    conn = database_connection()
+    conn = get_connection()
 
     try:
         with transaction(conn):
@@ -225,7 +225,7 @@ def get_claim(claim_id):
 
     claim_id = _validate_id(claim_id, "د دعوې ID")
 
-    conn = database_connection()
+    conn = get_connection()
 
     try:
         row = conn.execute(
@@ -256,7 +256,7 @@ def get_claims_by_case(case_id, limit=100, offset=0):
     case_id = _validate_id(case_id, "د دوسیې ID")
     limit, offset = _validate_pagination(limit, offset)
 
-    conn = database_connection()
+    conn = get_connection()
 
     try:
         if not _active_case_exists(conn, case_id):
@@ -313,7 +313,7 @@ def update_claim(claim_id, **fields):
             fields["currency"]
         )
 
-    conn = database_connection()
+    conn = get_connection()
 
     try:
         with transaction(conn):
@@ -371,7 +371,7 @@ def delete_claim(claim_id):
 
     claim_id = _validate_id(claim_id, "د دعوې ID")
 
-    conn = database_connection()
+    conn = get_connection()
 
     try:
         with transaction(conn):
@@ -402,14 +402,14 @@ def delete_claim(claim_id):
             conn.execute(
                 """
                 INSERT INTO recycle_bin (
-                    table_name,
-                    record_id,
+                    entity_type,
+                    entity_id,
                     original_data
                 )
                 VALUES (?, ?, ?)
                 """,
                 (
-                    "case_claims",
+                    "case_claim",
                     claim_id,
                     original_data
                 )
@@ -481,7 +481,7 @@ def search_claims(
     where_clause = " AND ".join(conditions)
     search_clause = " OR ".join(search_conditions)
 
-    conn = database_connection()
+    conn = get_connection()
 
     try:
         rows = conn.execute(
@@ -511,7 +511,7 @@ def search_claims(
 def count_claims(case_id=None):
     """د ټولو دعوو یا د یوې دوسیې د دعوو شمېر ترلاسه کوي."""
 
-    conn = database_connection()
+    conn = get_connection()
 
     try:
         query = """
@@ -544,7 +544,7 @@ def count_claims(case_id=None):
 def get_claim_statistics(case_id=None):
     """د دعوو عمومي احصائیې ترلاسه کوي."""
 
-    conn = database_connection()
+    conn = get_connection()
 
     try:
         query = """
@@ -587,7 +587,7 @@ def get_total_claim_amount(currency="AFN", case_id=None):
 
     currency = _validate_currency(currency)
 
-    conn = database_connection()
+    conn = get_connection()
 
     try:
         query = """

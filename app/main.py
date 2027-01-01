@@ -50,6 +50,7 @@ from app.category_manager import CategoryManagerDialog
 from app.branding import BrandWatermarkWidget, SplashDialog, make_app_icon, make_logo_pixmap, CREATOR_NAME
 from app.about_dialog import AboutDialog
 from app.judicial_workflows import JudicialWorkflowPage
+from app.auxiliary_pages import AuxiliaryManagementPage
 
 
 class CourtManagementApp(QMainWindow):
@@ -111,6 +112,7 @@ class CourtManagementApp(QMainWindow):
             "د اجراآتو مدیریت",
             "اسناد او مکتوبونه",
             "قضایي جریانونه",
+            "مالي دعوې، دندې او یادونې",
             "راپورونه",
             "تنظیمات",
         ]
@@ -138,6 +140,8 @@ class CourtManagementApp(QMainWindow):
             elif index == 6:
                 self.pages.addWidget(JudicialWorkflowPage())
             elif index == 7:
+                self.pages.addWidget(AuxiliaryManagementPage())
+            elif index == 8:
                 self.pages.addWidget(self.create_reports_page())
             else:
                 self.pages.addWidget(self.create_settings_page())
