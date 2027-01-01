@@ -7,6 +7,8 @@ from PIL import Image
 from app.branding import make_logo_pixmap
 
 root = Path(__file__).resolve().parents[1]
+import sys
+sys.path.insert(0, str(root))
 app = QGuiApplication([])
 png_path = root / "assets" / "court_case_management.png"
 ico_path = root / "assets" / "court_case_management.ico"
