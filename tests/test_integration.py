@@ -11,6 +11,8 @@ import unittest
 
 from pathlib import Path
 
+from database.connection import transaction
+
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DATABASE_DIR = PROJECT_ROOT / "database"
 
@@ -81,7 +83,7 @@ class TestDatabaseIntegration(unittest.TestCase):
         self.assertEqual(result, "ok")
 
     def test_transaction_commit(self):
-        with self.connection:
+        with transaction(self.connection):
             self.connection.execute("""
                 INSERT INTO settings
                 (setting_key, setting_value)
@@ -99,7 +101,7 @@ class TestDatabaseIntegration(unittest.TestCase):
 
     def test_transaction_rollback(self):
         try:
-            with self.connection:
+            with transaction(self.connection):
                 self.connection.execute("""
                     INSERT INTO settings
                     (setting_key, setting_value)
