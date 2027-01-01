@@ -12,6 +12,7 @@ from PySide6.QtGui import QFont
 from security.login_window import LoginWindow
 from database.cases import (
     count_cases,
+    delete_case,
     get_case_statistics,
     list_cases,
     search_cases,
@@ -228,6 +229,13 @@ class CourtManagementApp(QMainWindow):
         table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         layout.addWidget(table)
 
+        actions_row = QHBoxLayout()
+        delete_btn = QPushButton("حذف")
+        delete_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        actions_row.addStretch()
+        actions_row.addWidget(delete_btn)
+        layout.addLayout(actions_row)
+
         def load_rows(query_text=""):
             try:
                 text = query_text.strip()
@@ -251,8 +259,38 @@ class CourtManagementApp(QMainWindow):
                     cell.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
                     table.setItem(r_idx, c_idx, cell)
 
+        def delete_selected_case():
+            row = table.currentRow()
+            if row < 0:
+                QMessageBox.information(page, "خبرتیا", "لومړی له جدول څخه دوسیه وټاکئ.")
+                return
+
+            id_item = table.item(row, 0)
+            if not id_item or not id_item.text().isdigit():
+                QMessageBox.warning(page, "تېروتنه", "د دوسیې آی ډي ناسمه ده.")
+                return
+
+            case_id = int(id_item.text())
+            confirm = QMessageBox.question(
+                page,
+                "تایید",
+                f"ایا غواړئ #{case_id} دوسیه حذف کړئ؟",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            )
+            if confirm != QMessageBox.StandardButton.Yes:
+                return
+
+            try:
+                delete_case(case_id)
+            except Exception as error:
+                QMessageBox.warning(page, "تېروتنه", f"دوسیه حذف نه شوه: {error}")
+                return
+
+            load_rows(search_input.text())
+
         search_btn.clicked.connect(lambda: load_rows(search_input.text()))
         search_input.returnPressed.connect(lambda: load_rows(search_input.text()))
+        delete_btn.clicked.connect(delete_selected_case)
 
         load_rows()
         return page
