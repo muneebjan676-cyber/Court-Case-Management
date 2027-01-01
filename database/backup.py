@@ -21,6 +21,7 @@ import hashlib
 import os
 import sqlite3
 import tempfile
+from contextlib import closing
 
 from pathlib import Path
 from datetime import datetime
@@ -226,7 +227,7 @@ def register_backup(
             "File hash is required."
         )
 
-    with get_connection() as connection:
+    with closing(get_connection()) as connection:
 
         cursor = connection.execute(
             """
@@ -450,7 +451,7 @@ def get_backup_history(
             "Limit must be a positive integer."
         )
 
-    with get_connection() as connection:
+    with closing(get_connection()) as connection:
 
         rows = connection.execute(
             """
