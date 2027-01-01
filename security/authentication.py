@@ -44,6 +44,9 @@ def get_security_connection():
     _prepare_security_database()
     connection = sqlite3.connect(SECURITY_DB, timeout=30)
 
+    if os.name != "nt":
+        SECURITY_DB.chmod(0o600)
+
     connection.execute("""
         CREATE TABLE IF NOT EXISTS authentication (
             id INTEGER PRIMARY KEY CHECK (id = 1),
