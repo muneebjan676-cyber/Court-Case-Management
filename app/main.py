@@ -44,6 +44,7 @@ from database.cases import (
 )
 from database.initialization import initialize_database
 from app.case_dialog import CaseDialog
+from app.record_pages import RecordPage
 
 
 class CourtManagementApp(QMainWindow):
@@ -110,8 +111,13 @@ class CourtManagementApp(QMainWindow):
             elif index == 1:
                 self.cases_page = self.create_cases_page()
                 self.pages.addWidget(self.cases_page)
+            elif index in (2, 3, 4, 5):
+                record_keys = {2: "persons", 3: "hearings", 4: "proceedings", 5: "documents"}
+                self.pages.addWidget(RecordPage(record_keys[index]))
+            elif index == 6:
+                self.pages.addWidget(self.create_reports_page())
             else:
-                self.pages.addWidget(self.create_page(item))
+                self.pages.addWidget(self.create_settings_page())
 
         sidebar_layout.addStretch()
 
@@ -349,25 +355,47 @@ class CourtManagementApp(QMainWindow):
         load_rows()
         return page
 
-    def create_page(self, title):
+    def create_reports_page(self):
         page = QWidget()
         layout = QVBoxLayout(page)
-        layout.setAlignment(Qt.AlignmentFlag.AlignTop)
-
-        heading = QLabel(title)
+        heading = QLabel("راپورونه او احصائیې")
         heading.setObjectName("page_title")
         heading.setAlignment(Qt.AlignmentFlag.AlignRight)
-
-        description = QLabel(
-            "د دې برخې امکانات به په راتلونکو پړاوونو کې فعال شي."
-        )
-        description.setObjectName("description")
-        description.setAlignment(Qt.AlignmentFlag.AlignRight)
-
         layout.addWidget(heading)
-        layout.addSpacing(15)
-        layout.addWidget(description)
+        report = QLabel()
+        report.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignTop)
+        report.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        layout.addWidget(report)
+        try:
+            from database.connection import database_connection
+            with database_connection() as conn:
+                counts = {}
+                for table, label in [
+                    ("cases", "ټولې دوسیې"), ("persons", "اشخاص"),
+                    ("hearings", "جلسې"), ("proceedings", "اجراآت"),
+                    ("documents", "اسناد")
+                ]:
+                    counts[label] = conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+            report.setText("\\n".join(f"{label}: {value}" for label, value in counts.items()))
+        except Exception as error:
+            report.setText(f"د راپور په جوړولو کې ستونزه: {error}")
+        return page
 
+    def create_settings_page(self):
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        heading = QLabel("د محکمې تنظیمات")
+        heading.setObjectName("page_title")
+        heading.setAlignment(Qt.AlignmentFlag.AlignRight)
+        layout.addWidget(heading)
+        info = QLabel(
+            "ډیټابیس په دې کمپیوټر کې ساتل کېږي.\n"
+            "د محرمیت لپاره د Windows حساب رمز او د وسیلې کوډول فعال وساتئ.\n"
+            "د ډیټابیس مسیر: " + str(__import__("database.connection", fromlist=["get_database_path"]).get_database_path())
+        )
+        info.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignTop)
+        info.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        layout.addWidget(info)
         return page
 
 
