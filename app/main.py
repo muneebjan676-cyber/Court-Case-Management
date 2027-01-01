@@ -49,6 +49,7 @@ from app.record_pages import RecordPage
 from app.category_manager import CategoryManagerDialog
 from app.branding import BrandWatermarkWidget, SplashDialog, make_app_icon, make_logo_pixmap, CREATOR_NAME
 from app.about_dialog import AboutDialog
+from app.judicial_workflows import JudicialWorkflowPage
 
 
 class CourtManagementApp(QMainWindow):
@@ -109,6 +110,7 @@ class CourtManagementApp(QMainWindow):
             "د جلساتو مدیریت",
             "د اجراآتو مدیریت",
             "اسناد او مکتوبونه",
+            "قضایي جریانونه",
             "راپورونه",
             "تنظیمات",
         ]
@@ -134,6 +136,8 @@ class CourtManagementApp(QMainWindow):
                 record_page.setStyleSheet("background: transparent;")
                 self.pages.addWidget(record_page)
             elif index == 6:
+                self.pages.addWidget(JudicialWorkflowPage())
+            elif index == 7:
                 self.pages.addWidget(self.create_reports_page())
             else:
                 self.pages.addWidget(self.create_settings_page())
