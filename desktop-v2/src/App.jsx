@@ -12,6 +12,7 @@ export default function App(){
  const refresh=async()=>{setCases(await window.courtApp.listCases({}));setSummary(await window.courtApp.summary());setFiles(await window.courtApp.listFiles());setTrash(await window.courtApp.listTrash());setCategoryOptions(await window.courtApp.listCategories());setAuditRows(await window.courtApp.listAudit(100));};
  useEffect(()=>{const key=e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();document.getElementById('global-search')?.focus();}};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);},[]);
  useEffect(()=>{window.courtApp.authStatus().then(s=>{setHasPin(s.hasPin);setAuthReady(true);}).catch(()=>setAuthReady(true));refresh();window.courtApp.getSettings().then(s=>setSettings(v=>({...v,...s})));},[]);
+ useEffect(()=>{if(page==='new')window.courtApp.listCategories().then(setCategoryOptions);},[page]);
  
  const visible=useMemo(()=>cases.filter(c=>(!query||[c.case_code,c.title,c.court,c.zone,...(c.plaintiff||[]),...(c.defendant||[])].join(' ').toLowerCase().includes(query.toLowerCase()))&&(!statusFilter||c.status===statusFilter)&&(!typeFilter||c.case_type===typeFilter)&&(!starredOnly||c.is_starred)),[cases,query,statusFilter,typeFilter,starredOnly]);
 
