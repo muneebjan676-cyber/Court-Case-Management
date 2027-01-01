@@ -213,12 +213,21 @@ class RecordPage(QWidget):
             ).fetchone()
         if not record:
             return
-        dialog = RecordDialog(self, self.config, dict(record))
+        record = dict(record)
+        if self.config["table"] == "documents":
+            with database_connection() as conn:
+                link = conn.execute(
+                    "SELECT case_id FROM document_links WHERE document_id=? LIMIT 1",
+                    (record_id,)
+                ).fetchone()
+            record["case_id"] = link["case_id"] if link else None
+        dialog = RecordDialog(self, self.config, record)
         if dialog.exec() == QDialog.DialogCode.Accepted:
             self._save(record_id, dialog.values())
 
     def _save(self, record_id, values):
         table = self.config["table"]
+        related_case_id = values.pop("case_id", None) if table == "documents" else None
         if not values.get("full_name") and table == "persons":
             QMessageBox.warning(self, "اړین معلومات", "بشپړ نوم اړین دی.")
             return
@@ -247,7 +256,7 @@ class RecordPage(QWidget):
                     if table == "documents" and values.get("case_id") is not None:
                         conn.execute(
                             "INSERT INTO document_links (document_id, case_id, relation_type) VALUES (?, ?, ?)",
-                            (cursor.lastrowid, values["case_id"], "case_document")
+                            (cursor.lastrowid, related_case_id, "case_document")
                         )
                 else:
                     assignments = ", ".join(f"{key}=?" for key in values)
@@ -258,10 +267,10 @@ class RecordPage(QWidget):
                     )
                     if table == "documents":
                         conn.execute("DELETE FROM document_links WHERE document_id=?", (record_id,))
-                        if values.get("case_id") is not None:
+                        if related_case_id is not None:
                             conn.execute(
                                 "INSERT INTO document_links (document_id, case_id, relation_type) VALUES (?, ?, ?)",
-                                (record_id, values["case_id"], "case_document")
+                                (record_id, related_case_id, "case_document")
                             )
             self.load_rows()
         except Exception as error:
