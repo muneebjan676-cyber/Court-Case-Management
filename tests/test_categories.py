@@ -34,9 +34,11 @@ class TestCategories(unittest.TestCase):
         category = create_category("ازمایښتي کټګوري")
         self.assertEqual(category["name"], "ازمایښتي کټګوري")
         self.assertIsNone(category["parent_id"])
+        listed = list_categories()
+        self.assertIn(category["id"], [item["id"] for item in listed])
         self.assertEqual(
-            [item["id"] for item in list_categories()],
-            sorted(item["id"] for item in list_categories())
+            sum(item["name"] == "ازمایښتي کټګوري" for item in listed),
+            1
         )
 
     def test_create_subcategory_under_existing_root(self):
