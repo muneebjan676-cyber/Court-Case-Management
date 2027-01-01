@@ -1,10 +1,25 @@
 """
 د محکمې د دوسیو مدیریت
-Main Application Entry Point
+Professional Court Case Management System
 """
 
 import sys
 from pathlib import Path
+
+from PySide6.QtWidgets import (
+    QApplication,
+    QMainWindow,
+    QWidget,
+    QVBoxLayout,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QStackedWidget,
+    QFrame,
+)
+from PySide6.QtGui import QFont
+from PySide6.QtCore import Qt
+
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
@@ -12,9 +27,180 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 
+class CourtManagementApp(QMainWindow):
+
+    def __init__(self):
+        super().__init__()
+
+        self.setWindowTitle("د محکمې د دوسیو مدیریت")
+        self.resize(1200, 750)
+        self.setMinimumSize(900, 600)
+
+        self.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
+
+        self.setup_ui()
+
+    def setup_ui(self):
+
+        central = QWidget()
+        self.setCentralWidget(central)
+
+        main_layout = QHBoxLayout(central)
+        main_layout.setContentsMargins(0, 0, 0, 0)
+        main_layout.setSpacing(0)
+
+        # Sidebar
+        sidebar = QFrame()
+        sidebar.setFixedWidth(240)
+        sidebar.setObjectName("sidebar")
+
+        sidebar_layout = QVBoxLayout(sidebar)
+        sidebar_layout.setContentsMargins(15, 25, 15, 20)
+        sidebar_layout.setSpacing(12)
+
+        logo = QLabel("د محکمې مدیریت")
+        logo.setObjectName("logo")
+        logo.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        sidebar_layout.addWidget(logo)
+
+        sidebar_layout.addSpacing(25)
+
+        self.pages = QStackedWidget()
+
+        menu_items = [
+            "عمومي داشبورډ",
+            "د دوسیو مدیریت",
+            "د اشخاصو مدیریت",
+            "د جلساتو مدیریت",
+            "د اجراآتو مدیریت",
+            "اسناد او مکتوبونه",
+            "راپورونه",
+            "تنظیمات",
+        ]
+
+        for index, item in enumerate(menu_items):
+
+            button = QPushButton(item)
+            button.setObjectName("menu_button")
+            button.setCursor(Qt.CursorShape.PointingHandCursor)
+            button.clicked.connect(
+                lambda checked=False, i=index: self.pages.setCurrentIndex(i)
+            )
+
+            sidebar_layout.addWidget(button)
+
+            page = self.create_page(item)
+            self.pages.addWidget(page)
+
+        sidebar_layout.addStretch()
+
+        version = QLabel("نسخه 1.0")
+        version.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        version.setObjectName("version")
+        sidebar_layout.addWidget(version)
+
+        # Main content
+        content = QWidget()
+        content_layout = QVBoxLayout(content)
+        content_layout.setContentsMargins(25, 20, 25, 25)
+
+        header = QLabel("د محکمې د دوسیو مدیریت سیستم")
+        header.setObjectName("header")
+        header.setAlignment(Qt.AlignmentFlag.AlignRight)
+
+        content_layout.addWidget(header)
+        content_layout.addSpacing(15)
+        content_layout.addWidget(self.pages)
+
+        main_layout.addWidget(content, 1)
+        main_layout.addWidget(sidebar)
+
+    def create_page(self, title):
+
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setAlignment(Qt.AlignmentFlag.AlignTop)
+
+        heading = QLabel(title)
+        heading.setObjectName("page_title")
+        heading.setAlignment(Qt.AlignmentFlag.AlignRight)
+
+        description = QLabel(
+            "د دې برخې امکانات به په راتلونکو پړاوونو کې فعال شي."
+        )
+        description.setObjectName("description")
+        description.setAlignment(Qt.AlignmentFlag.AlignRight)
+
+        layout.addWidget(heading)
+        layout.addSpacing(15)
+        layout.addWidget(description)
+
+        return page
+
+
 def main():
-    print("د محکمې د دوسیو مدیریت سیستم")
-    print("سیستم په بریالیتوب پیل شو.")
+
+    app = QApplication(sys.argv)
+
+    app.setFont(QFont("Arabic Typesetting", 14))
+
+    app.setStyleSheet("""
+        QMainWindow, QWidget {
+            background-color: #f4f6f9;
+            color: #202938;
+        }
+
+        #sidebar {
+            background-color: #172b4d;
+        }
+
+        #logo {
+            color: white;
+            font-size: 25px;
+            font-weight: bold;
+        }
+
+        #menu_button {
+            background-color: transparent;
+            color: white;
+            border: none;
+            padding: 12px;
+            text-align: right;
+            font-size: 17px;
+            border-radius: 6px;
+        }
+
+        #menu_button:hover {
+            background-color: #29466f;
+        }
+
+        #version {
+            color: #bdc9d8;
+            font-size: 13px;
+        }
+
+        #header {
+            font-size: 23px;
+            font-weight: bold;
+            padding: 10px;
+        }
+
+        #page_title {
+            font-size: 25px;
+            font-weight: bold;
+            color: #172b4d;
+        }
+
+        #description {
+            font-size: 17px;
+            color: #667085;
+        }
+    """)
+
+    window = CourtManagementApp()
+    window.show()
+
+    sys.exit(app.exec())
 
 
 if __name__ == "__main__":
