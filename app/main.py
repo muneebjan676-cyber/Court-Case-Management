@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
     QTableWidgetItem,
     QHeaderView,
     QMessageBox,
+    QFileDialog,
 )
 from PySide6.QtGui import QFont
 from PySide6.QtCore import Qt
@@ -34,11 +35,18 @@ if str(PROJECT_ROOT) not in sys.path:
 from security.login_window import LoginWindow
 from database.cases import (
     count_cases,
+    create_case,
     delete_case,
+    get_case,
+    update_case,
     get_case_statistics,
     list_cases,
     search_cases,
 )
+from database.initialization import initialize_database
+from app.case_dialog import CaseDialog
+from app.record_pages import RecordPage
+from app.category_manager import CategoryManagerDialog
 
 
 class CourtManagementApp(QMainWindow):
@@ -105,8 +113,13 @@ class CourtManagementApp(QMainWindow):
             elif index == 1:
                 self.cases_page = self.create_cases_page()
                 self.pages.addWidget(self.cases_page)
+            elif index in (2, 3, 4, 5):
+                record_keys = {2: "persons", 3: "hearings", 4: "proceedings", 5: "documents"}
+                self.pages.addWidget(RecordPage(record_keys[index]))
+            elif index == 6:
+                self.pages.addWidget(self.create_reports_page())
             else:
-                self.pages.addWidget(self.create_page(item))
+                self.pages.addWidget(self.create_settings_page())
 
         sidebar_layout.addStretch()
 
@@ -242,9 +255,14 @@ class CourtManagementApp(QMainWindow):
         layout.addWidget(table)
 
         actions_row = QHBoxLayout()
+        add_btn = QPushButton("نوې دوسیه")
+        edit_btn = QPushButton("سمون")
         delete_btn = QPushButton("حذف")
-        delete_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        for action_button in (add_btn, edit_btn, delete_btn):
+            action_button.setCursor(Qt.CursorShape.PointingHandCursor)
         actions_row.addStretch()
+        actions_row.addWidget(add_btn)
+        actions_row.addWidget(edit_btn)
         actions_row.addWidget(delete_btn)
         layout.addLayout(actions_row)
 
@@ -270,6 +288,32 @@ class CourtManagementApp(QMainWindow):
                     cell = QTableWidgetItem(val)
                     cell.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
                     table.setItem(r_idx, c_idx, cell)
+
+        def selected_case():
+            row = table.currentRow()
+            if row < 0:
+                QMessageBox.information(page, "خبرتیا", "لومړی له جدول څخه دوسیه وټاکئ.")
+                return None
+            id_item = table.item(row, 0)
+            if not id_item or not id_item.text().isdigit():
+                QMessageBox.warning(page, "تېروتنه", "د دوسیې آی ډي ناسمه ده.")
+                return None
+            return get_case(int(id_item.text()))
+
+        def add_new_case():
+            dialog = CaseDialog(page)
+            if dialog.exec() == dialog.DialogCode.Accepted:
+                load_rows()
+                self.refresh_dashboard()
+
+        def edit_selected_case():
+            case = selected_case()
+            if not case:
+                return
+            dialog = CaseDialog(page, case=case)
+            if dialog.exec() == dialog.DialogCode.Accepted:
+                load_rows()
+                self.refresh_dashboard()
 
         def delete_selected_case():
             row = table.currentRow()
@@ -305,30 +349,105 @@ class CourtManagementApp(QMainWindow):
 
         search_btn.clicked.connect(lambda: load_rows())
         search_input.returnPressed.connect(lambda: load_rows())
+        add_btn.clicked.connect(add_new_case)
+        edit_btn.clicked.connect(edit_selected_case)
         delete_btn.clicked.connect(delete_selected_case)
+        table.doubleClicked.connect(lambda *_: edit_selected_case())
 
         load_rows()
         return page
 
-    def create_page(self, title):
+    def create_reports_page(self):
         page = QWidget()
         layout = QVBoxLayout(page)
-        layout.setAlignment(Qt.AlignmentFlag.AlignTop)
-
-        heading = QLabel(title)
+        heading = QLabel("راپورونه او احصائیې")
         heading.setObjectName("page_title")
         heading.setAlignment(Qt.AlignmentFlag.AlignRight)
-
-        description = QLabel(
-            "د دې برخې امکانات به په راتلونکو پړاوونو کې فعال شي."
-        )
-        description.setObjectName("description")
-        description.setAlignment(Qt.AlignmentFlag.AlignRight)
-
         layout.addWidget(heading)
-        layout.addSpacing(15)
-        layout.addWidget(description)
+        report = QLabel()
+        report.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignTop)
+        report.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        layout.addWidget(report)
+        try:
+            from database.connection import database_connection
+            with database_connection() as conn:
+                counts = {}
+                for table, label in [
+                    ("cases", "ټولې دوسیې"), ("persons", "اشخاص"),
+                    ("hearings", "جلسې"), ("proceedings", "اجراآت"),
+                    ("documents", "اسناد")
+                ]:
+                    counts[label] = conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+            report.setText("\\n".join(f"{label}: {value}" for label, value in counts.items()))
+        except Exception as error:
+            report.setText(f"د راپور په جوړولو کې ستونزه: {error}")
+        return page
 
+    def create_settings_page(self):
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        heading = QLabel("د محکمې تنظیمات")
+        heading.setObjectName("page_title")
+        heading.setAlignment(Qt.AlignmentFlag.AlignRight)
+        layout.addWidget(heading)
+        info = QLabel(
+            "ډیټابیس په دې کمپیوټر کې ساتل کېږي.\n"
+            "د محرمیت لپاره د Windows حساب رمز او د وسیلې کوډول فعال وساتئ.\n"
+            "د ډیټابیس مسیر: " + str(__import__("database.connection", fromlist=["get_database_path"]).get_database_path())
+        )
+        info.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignTop)
+        info.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        layout.addWidget(info)
+
+        categories_button = QPushButton("د دوسیو کټګورۍ تنظیمول")
+        backup_button = QPushButton("اوسنی ډیټابیس بیک‌اپ کول")
+        restore_button = QPushButton("له بیک‌اپ څخه ډیټابیس بېرته راوستل")
+        layout.addWidget(categories_button)
+        layout.addWidget(backup_button)
+        layout.addWidget(restore_button)
+
+        categories_button.clicked.connect(
+            lambda: CategoryManagerDialog(self).exec()
+        )
+
+        def create_backup_now():
+            try:
+                from database.backup import create_backup
+                result = create_backup()
+                QMessageBox.information(
+                    page, "بیک‌اپ جوړ شو",
+                    "بیک‌اپ په بریالیتوب جوړ او تایید شو.\\n" + result["backup_path"]
+                )
+            except Exception as error:
+                QMessageBox.critical(page, "بیک‌اپ ناکام شو", str(error))
+
+        def restore_backup_now():
+            path, _ = QFileDialog.getOpenFileName(
+                page, "د بیک‌اپ فایل وټاکئ", "", "SQLite Database (*.db)"
+            )
+            if not path:
+                return
+            answer = QMessageBox.question(
+                page, "د بیک‌اپ تایید",
+                "د اوسني ډیټابیس پر ځای د ټاکل شوي بیک‌اپ معلومات راوګرځول شي؟\\n"
+                "مخکې له بدلون څخه د اوسني ډیټابیس خوندي کاپي جوړېږي.",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
+            )
+            if answer != QMessageBox.StandardButton.Yes:
+                return
+            try:
+                from database.backup import restore_database
+                result = restore_database(path)
+                QMessageBox.information(
+                    page, "بېرته راوستل بشپړ شول",
+                    "ډیټابیس بېرته راوستل شو. د بدلونونو د تازه کېدو لپاره پروګرام بند او بیا پرانیزئ.\\n"
+                    + str(result.get("safety_copy") or "")
+                )
+            except Exception as error:
+                QMessageBox.critical(page, "بېرته راوستل ناکام شول", str(error))
+
+        backup_button.clicked.connect(create_backup_now)
+        restore_button.clicked.connect(restore_backup_now)
         return page
 
 
@@ -405,6 +524,18 @@ def main():
             color: #172b4d;
         }
     """)
+
+    # Create and validate the local database before login or dashboard queries.
+    try:
+        initialization = initialize_database()
+    except Exception as error:
+        QMessageBox.critical(
+            None,
+            "د ډیټابیس ستونزه",
+            "د محکمې ډیټابیس جوړ یا پرانیستل نه شو.\n"
+            "ستونزه: " + str(error)
+        )
+        return 1
 
     login = LoginWindow()
     if login.exec() != login.DialogCode.Accepted:

@@ -64,8 +64,12 @@ def get_database_path() -> Path:
 
     database_path.parent.mkdir(
         parents=True,
-        exist_ok=True
+        exist_ok=True,
+        mode=0o700
     )
+
+    if os.name != "nt":
+        database_path.parent.chmod(0o700)
 
     return database_path
 
@@ -96,6 +100,9 @@ def get_connection(
         timeout=30,
         isolation_level=None
     )
+
+    if os.name != "nt":
+        Path(database_path).chmod(0o600)
 
     connection.row_factory = sqlite3.Row
 

@@ -9,6 +9,8 @@ import unittest
 
 from pathlib import Path
 
+from database.recycle_bin import add_to_recycle_bin
+
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 SCHEMA_FILE = PROJECT_ROOT / "database" / "schema.sql"
@@ -54,13 +56,30 @@ class TestRecycleBin(unittest.TestCase):
         self.assertGreater(len(column_names), 0)
 
     def test_recycle_bin_accepts_record(self):
-        columns = self.connection.execute(
-            "PRAGMA table_info(recycle_bin)"
-        ).fetchall()
+        record_id = add_to_recycle_bin(
+            entity_type="case",
+            entity_id=123,
+            original_data={
+                "case_number": "TEST-123",
+                "case_title": "د حذف شوو دوسیو ازموینه",
+            },
+            connection=self.connection,
+        )
 
-        column_names = {column[1] for column in columns}
+        row = self.connection.execute(
+            """
+            SELECT entity_type, entity_id, original_data, is_restored
+            FROM recycle_bin
+            WHERE id = ?
+            """,
+            (record_id,),
+        ).fetchone()
 
-        self.assertGreater(len(column_names), 0)
+        self.assertIsNotNone(row)
+        self.assertEqual(row[0], "case")
+        self.assertEqual(row[1], 123)
+        self.assertIn("TEST-123", row[2])
+        self.assertEqual(row[3], 0)
 
     def test_recycle_bin_empty_initially(self):
         count = self.connection.execute(
