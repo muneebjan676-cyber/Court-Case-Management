@@ -402,14 +402,14 @@ def delete_claim(claim_id):
             conn.execute(
                 """
                 INSERT INTO recycle_bin (
-                    table_name,
-                    record_id,
+                    entity_type,
+                    entity_id,
                     original_data
                 )
                 VALUES (?, ?, ?)
                 """,
                 (
-                    "case_claims",
+                    "case_claim",
                     claim_id,
                     original_data
                 )
