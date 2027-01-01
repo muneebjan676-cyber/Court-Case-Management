@@ -39,6 +39,7 @@ from database.cases import (
     list_cases,
     search_cases,
 )
+from database.initialization import initialize_database
 
 
 class CourtManagementApp(QMainWindow):
@@ -405,6 +406,18 @@ def main():
             color: #172b4d;
         }
     """)
+
+    # Create and validate the local database before login or dashboard queries.
+    try:
+        initialization = initialize_database()
+    except Exception as error:
+        QMessageBox.critical(
+            None,
+            "د ډیټابیس ستونزه",
+            "د محکمې ډیټابیس جوړ یا پرانیستل نه شو.\n"
+            "ستونزه: " + str(error)
+        )
+        return 1
 
     login = LoginWindow()
     if login.exec() != login.DialogCode.Accepted:
