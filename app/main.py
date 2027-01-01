@@ -24,7 +24,7 @@ from PySide6.QtWidgets import (
     QFileDialog,
 )
 from PySide6.QtGui import QFont
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
 
 # د پروژې اصلي مسیر
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -47,6 +47,8 @@ from database.initialization import initialize_database
 from app.case_dialog import CaseDialog
 from app.record_pages import RecordPage
 from app.category_manager import CategoryManagerDialog
+from app.branding import BrandWatermarkWidget, SplashDialog, make_app_icon, make_logo_pixmap, CREATOR_NAME
+from app.about_dialog import AboutDialog
 
 
 class CourtManagementApp(QMainWindow):
@@ -54,7 +56,8 @@ class CourtManagementApp(QMainWindow):
     def __init__(self):
         super().__init__()
 
-        self.setWindowTitle("د محکمې د دوسیو مدیریت")
+        self.setWindowTitle("د محکمې د دوسیو مدیریت — فريد احمد منيب")
+        self.setWindowIcon(make_app_icon())
         self.resize(1200, 750)
         self.setMinimumSize(900, 600)
         self.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
@@ -64,7 +67,7 @@ class CourtManagementApp(QMainWindow):
         self.setup_ui()
 
     def setup_ui(self):
-        central = QWidget()
+        central = BrandWatermarkWidget()
         self.setCentralWidget(central)
 
         main_layout = QHBoxLayout(central)
@@ -79,13 +82,25 @@ class CourtManagementApp(QMainWindow):
         sidebar_layout.setContentsMargins(15, 25, 15, 20)
         sidebar_layout.setSpacing(12)
 
-        logo = QLabel("د محکمې مدیریت")
+        logo_icon = QLabel()
+        logo_icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        logo_icon.setPixmap(make_logo_pixmap(104, 104))
+        sidebar_layout.addWidget(logo_icon)
+
+        logo = QLabel(CREATOR_NAME)
         logo.setObjectName("logo")
         logo.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        logo.setFont(QFont("Arabic Typesetting", 22, QFont.Weight.Bold))
         sidebar_layout.addWidget(logo)
+
+        product_name = QLabel("د محکمې د دوسیو مدیریت")
+        product_name.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        product_name.setStyleSheet("color:#dce5f1; font-size:16px;")
+        sidebar_layout.addWidget(product_name)
         sidebar_layout.addSpacing(25)
 
         self.pages = QStackedWidget()
+        self.pages.setStyleSheet('background: transparent;')
 
         menu_items = [
             "عمومي داشبورډ",
@@ -115,7 +130,9 @@ class CourtManagementApp(QMainWindow):
                 self.pages.addWidget(self.cases_page)
             elif index in (2, 3, 4, 5):
                 record_keys = {2: "persons", 3: "hearings", 4: "proceedings", 5: "documents"}
-                self.pages.addWidget(RecordPage(record_keys[index]))
+                record_page = RecordPage(record_keys[index])
+                record_page.setStyleSheet("background: transparent;")
+                self.pages.addWidget(record_page)
             elif index == 6:
                 self.pages.addWidget(self.create_reports_page())
             else:
@@ -123,12 +140,19 @@ class CourtManagementApp(QMainWindow):
 
         sidebar_layout.addStretch()
 
+        about_button = QPushButton('زموږ په اړه')
+        about_button.setObjectName('menu_button')
+        about_button.clicked.connect(lambda: AboutDialog(self).exec())
+        sidebar_layout.addWidget(about_button)
+
         version = QLabel("نسخه 1.0")
         version.setAlignment(Qt.AlignmentFlag.AlignCenter)
         version.setObjectName("version")
         sidebar_layout.addWidget(version)
 
         content = QWidget()
+        content.setObjectName('main_content')
+        content.setStyleSheet('background: transparent;')
         content_layout = QVBoxLayout(content)
         content_layout.setContentsMargins(25, 20, 25, 25)
 
@@ -156,6 +180,7 @@ class CourtManagementApp(QMainWindow):
         page = QWidget()
         layout = QVBoxLayout(page)
         layout.setAlignment(Qt.AlignmentFlag.AlignTop)
+        page.setStyleSheet("background: transparent;")
 
         heading = QLabel("عمومي داشبورډ")
         heading.setObjectName("page_title")
@@ -221,6 +246,7 @@ class CourtManagementApp(QMainWindow):
         page = QWidget()
         layout = QVBoxLayout(page)
         layout.setAlignment(Qt.AlignmentFlag.AlignTop)
+        page.setStyleSheet("background: transparent;")
 
         heading = QLabel("د دوسیو مدیریت")
         heading.setObjectName("page_title")
@@ -360,6 +386,7 @@ class CourtManagementApp(QMainWindow):
     def create_reports_page(self):
         page = QWidget()
         layout = QVBoxLayout(page)
+        page.setStyleSheet("background: transparent;")
         heading = QLabel("راپورونه او احصائیې")
         heading.setObjectName("page_title")
         heading.setAlignment(Qt.AlignmentFlag.AlignRight)
@@ -386,6 +413,7 @@ class CourtManagementApp(QMainWindow):
     def create_settings_page(self):
         page = QWidget()
         layout = QVBoxLayout(page)
+        page.setStyleSheet("background: transparent;")
         heading = QLabel("د محکمې تنظیمات")
         heading.setObjectName("page_title")
         heading.setAlignment(Qt.AlignmentFlag.AlignRight)
@@ -453,7 +481,13 @@ class CourtManagementApp(QMainWindow):
 
 def main():
     app = QApplication(sys.argv)
+    app.setWindowIcon(make_app_icon())
     app.setFont(QFont("Arabic Typesetting", 14))
+
+    splash = SplashDialog()
+    splash.show()
+    QTimer.singleShot(1400, splash.accept)
+    splash.exec()
 
     app.setStyleSheet("""
         QMainWindow, QWidget {
