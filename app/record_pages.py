@@ -253,7 +253,7 @@ class RecordPage(QWidget):
                         f"INSERT INTO {table} ({', '.join(columns)}) VALUES ({marks})",
                         [values[key] for key in columns]
                     )
-                    if table == "documents" and values.get("case_id") is not None:
+                    if table == "documents" and related_case_id is not None:
                         conn.execute(
                             "INSERT INTO document_links (document_id, case_id, relation_type) VALUES (?, ?, ?)",
                             (cursor.lastrowid, related_case_id, "case_document")
