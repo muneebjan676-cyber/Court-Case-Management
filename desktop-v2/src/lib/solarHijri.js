@@ -1,0 +1,1 @@
+export function solarDate(date=new Date()){const parts=new Intl.DateTimeFormat('fa-AF-u-ca-persian',{year:'numeric',month:'long',day:'numeric'}).formatToParts(date);const get=t=>parts.find(p=>p.type===t)?.value||'';return{day:get('day'),month:get('month'),year:get('year'),label:get('day')+' '+get('month')+' '+get('year')};}
