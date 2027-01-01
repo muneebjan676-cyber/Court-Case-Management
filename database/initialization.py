@@ -283,7 +283,7 @@ def initialize_database(
             complete_script
         )
 
-        # Verify database structure.
+        # Verify the uncommitted database before making initialization permanent.
         verify_required_tables(connection)
 
         # Verify relationships.
@@ -291,6 +291,9 @@ def initialize_database(
 
         # Verify physical database integrity.
         verify_database_integrity(connection)
+
+        # Commit only after every structural and integrity check succeeds.
+        connection.commit()
 
         return {
             "success": True,
