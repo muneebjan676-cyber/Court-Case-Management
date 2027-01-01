@@ -104,10 +104,13 @@ class CaseDialog(QDialog):
             "description": self.description.toPlainText().strip() or None,
         }
         try:
+            is_closed = values["procedural_status"] == "closed"
             if self.case:
-                update_case(self.case["id"], **values)
+                update_case(self.case["id"], is_closed=is_closed, **values)
             else:
-                create_case(**values)
+                created = create_case(**values)
+                if is_closed:
+                    update_case(created["id"], is_closed=True)
         except Exception as error:
             QMessageBox.critical(self, "ثبت ناکام شو", str(error))
             return
