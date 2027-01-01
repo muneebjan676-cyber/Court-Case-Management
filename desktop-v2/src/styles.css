@@ -24,3 +24,4 @@ button{transition:background .16s ease,border-color .16s ease,transform .16s eas
 @media print{.sidebar,.topbar,.page-head .primary,.form-actions,.actions,footer{display:none!important}.shell,.main,.content{display:block!important;background:#fff!important}.content{max-width:none;padding:0}.panel{box-shadow:none;border:0;break-inside:avoid}.shell::before{display:none!important}}
 
 .security-panel{margin-top:24px;padding:18px;border:1px solid #e8e3d8;border-radius:12px;background:#fbfaf7}.security-panel h3{margin:0 0 14px;color:#315b49}.security-panel .secondary{margin-top:12px}
+.danger-zone{border-color:#efd7d3;background:#fffaf9}.danger-zone h3{color:#a43b31}.danger-zone p{color:#806b68;margin:0 0 14px}.danger-zone .danger{margin-top:12px}
