@@ -1,4 +1,3 @@
-
 """
 د محکمې د دوسیو مدیریت
 Cases Management Module
@@ -820,9 +819,9 @@ def get_case_statistics():
 
     total = summary["total"]
     closed = summary["closed"]
+    by_status = {
+        row["procedural_status"]: row["total"]
+        for row in rows
+    }
 
-    return {
-        "total": total,
-        "closed": closed,
-        "open": total - closed,
-      
+    ret
