@@ -17,7 +17,7 @@ jobs:
       - name: Download the exact Base44 offline source
         shell: pwsh
         run: |
-          $sourceUrl = "https://media.base44.com/files/public/6b3748fbb901ad5ecdd2f736/fe75cc33e198598c6a05a48db031ab55_court-case-management-windows-source.zip"
+          $sourceUrl = "https://media.base44.com/files/public/6b3748fbb901ad5ecdd2f736/e2919b608d47d0f979111488eca562a7_court-case-management-windows-source-v101.zip"
           Invoke-WebRequest -Uri $sourceUrl -OutFile source.zip
           Expand-Archive -Path source.zip -DestinationPath app
           if (!(Test-Path "app/package.json")) { throw "Source archive is incomplete." }
