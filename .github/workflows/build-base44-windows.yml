@@ -21,6 +21,7 @@ jobs:
           Invoke-WebRequest -Uri $sourceUrl -OutFile source.zip
           Expand-Archive -Path source.zip -DestinationPath app
           if (!(Test-Path "app/package.json")) { throw "Source archive is incomplete." }
+          if (!(Test-Path "app/build/icon.ico")) { throw "Windows app icon is missing." }
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -33,6 +34,10 @@ jobs:
         working-directory: app
         run: npm ci
 
+      - name: Run source checks
+        working-directory: app
+        run: npm run lint
+
       - name: Build desktop app
         working-directory: app
         run: npm run build:desktop
@@ -42,28 +47,28 @@ jobs:
         shell: pwsh
         run: |
           npx electron-builder --win portable --x64 --publish never
-          $portable = "release/Court-Case-Management-1.0.0-x64.exe"
+          $portable = "release/Court-Case-Management-1.0.1-x64.exe"
           if (!(Test-Path $portable)) { throw "Portable EXE was not produced." }
-          Move-Item $portable "release/Court-Case-Management-1.0.0-x64-Portable.exe"
+          Move-Item $portable "release/Court-Case-Management-1.0.1-x64-Portable.exe"
 
       - name: Build Setup EXE
         working-directory: app
         shell: pwsh
         run: |
           npx electron-builder --win nsis --x64 --publish never
-          $setup = "release/Court-Case-Management-1.0.0-x64.exe"
+          $setup = "release/Court-Case-Management-1.0.1-x64.exe"
           if (!(Test-Path $setup)) { throw "Setup EXE was not produced." }
-          Move-Item $setup "release/Court-Case-Management-1.0.0-x64-Setup.exe"
+          Move-Item $setup "release/Court-Case-Management-1.0.1-x64-Setup.exe"
 
       - name: Publish both EXE files
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: windows-offline-v1.0.0-${{ github.run_number }}
-          name: Windows Offline v1.0.0 (Build ${{ github.run_number }})
+          tag_name: windows-offline-v1.0.1-${{ github.run_number }}
+          name: Windows Offline v1.0.1 (Build ${{ github.run_number }})
           generate_release_notes: true
           files: |
-            app/release/Court-Case-Management-1.0.0-x64-Portable.exe
-            app/release/Court-Case-Management-1.0.0-x64-Setup.exe
+            app/release/Court-Case-Management-1.0.1-x64-Portable.exe
+            app/release/Court-Case-Management-1.0.1-x64-Setup.exe
           fail_on_unmatched_files: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
